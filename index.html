@@ -41,6 +41,8 @@ button{cursor:pointer}
 h1{font:700 clamp(26px,4vw,38px)/1.05 var(--font-d);letter-spacing:-.02em;margin:0}
 .top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
 .top p{margin:6px 0 0;color:var(--muted)}
+.setbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+html.reg .spr{background-image:url(sprites-regular.webp)}
 .sync{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;font-weight:500}
 .btn:hover{border-color:var(--iris)}
@@ -231,6 +233,7 @@ h1{font:700 clamp(26px,4vw,38px)/1.05 var(--font-d);letter-spacing:-.02em;margin
     </div>
     <div class="sync"><span id="syncTxt"></span><button class="btn" id="openBk" type="button">Backup &amp; restore</button></div>
   </header>
+  <section class="setbar" id="setbar" aria-label="Which dex"></section>
   <section class="sum" id="sum" aria-live="polite"></section>
   <section class="regions" id="regions" aria-label="Completion by region"></section>
   <nav class="views" id="views" role="tablist" aria-label="Dex views"></nav>
@@ -274,7 +277,7 @@ var DEFAULT_GAMES=['SV','ORAS','USUM','SwSh','BDSP','LGPE','PLA','PLZA','SM','XY
 var TYPES=['Normal','Fire','Water','Electric','Grass','Ice','Fighting','Poison','Ground','Flying','Psychic','Bug','Rock','Ghost','Dragon','Dark','Steel','Fairy'];
 var TCOL={Normal:'#A8A77A',Fire:'#EE8130',Water:'#6390F0',Electric:'#F7D02C',Grass:'#7AC74C',Ice:'#96D9D6',Fighting:'#C22E28',Poison:'#A33EA1',Ground:'#E2BF65',Flying:'#A98FF3',Psychic:'#F95587',Bug:'#A6B91A',Rock:'#B6A136',Ghost:'#735797',Dragon:'#6F35FC',Dark:'#705746',Steel:'#B7B7CE',Fairy:'#D685AD'};
 
-var S={bk:null,model:null,atlas:null,avail:null,view:'lite',mode:'boxes',quick:false,
+var S={bk:null,model:null,atlas:null,avail:null,view:'lite',mode:'boxes',quick:false,kind:'shiny',scope:'home',
   rtab:'region',f:{status:'all',types:{},where:'',game:'',q:'',region:''},sel:null,catchFor:null,draft:{game:'',evo:false},pending:0,loadedAt:0,loading:false,err:null};
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -283,8 +286,8 @@ function tink(t){return lum(TCOL[t]||'#888888')>0.62?'#1a1a1a':'#ffffff'}
 function fmt(n){return Number(n).toLocaleString('en-US')}
 
 /* ---------- saved UI state ---------- */
-try{var u=JSON.parse(localStorage.getItem('shinydex.ui')||'{}');if(u.view)S.view=u.view;if(u.mode)S.mode=u.mode;if(u.quick)S.quick=true;if(u.rtab==='game')S.rtab='game'}catch(e){}
-function saveUi(){try{localStorage.setItem('shinydex.ui',JSON.stringify({view:S.view,mode:S.mode,quick:S.quick,rtab:S.rtab}))}catch(e){}}
+try{var u=JSON.parse(localStorage.getItem('shinydex.ui')||'{}');if(u.view)S.view=u.view;if(u.mode)S.mode=u.mode;if(u.quick)S.quick=true;if(u.rtab==='game')S.rtab='game';if(u.kind==='reg')S.kind='reg';if(typeof u.scope==='string'&&/^[a-z0-9]+$/.test(u.scope))S.scope=u.scope}catch(e){}
+function saveUi(){try{localStorage.setItem('shinydex.ui',JSON.stringify({view:S.view,mode:S.mode,quick:S.quick,rtab:S.rtab,kind:S.kind,scope:S.scope}))}catch(e){}}
 
 /* ---------- sheet parsing ---------- */
 function rowsOf(res){
@@ -439,7 +442,7 @@ function regionOf(e){var d=parseInt(e.dex,10);for(var i=0;i<REGIONS.length;i++)i
 function renderRegions(){
   var el=$('regions');
   if(!S.model){el.innerHTML='';return}
-  var view=S.model.views[S.view]||[],byGame=S.rtab==='game',tiles='';
+  var view=curList(),byGame=S.rtab==='game'&&S.scope==='home',tiles='';
   if(byGame){
     tiles=GAMES.map(function(g){
       var c=counts(view.filter(function(e){return avail(e,g.id)})),pct=c.total?Math.round(c.caught/c.total*100):0;
@@ -455,7 +458,7 @@ function renderRegions(){
         '<div class="rn">'+esc(r.name)+'<small>Gen '+r.gen+'</small></div><div class="rp">'+pct+'<small>%</small></div>'+barHtml(c,'m')+'<div class="rc">'+fmt(c.caught)+' / '+fmt(c.total)+'</div></button>';
     }).join('');
   }
-  el.innerHTML='<div class="rh"><div class="seg" role="group" aria-label="Completion by"><button type="button" data-rtab="region" aria-pressed="'+!byGame+'">By region</button><button type="button" data-rtab="game" aria-pressed="'+byGame+'">By game</button></div>'+
+  el.innerHTML='<div class="rh"><div class="seg" role="group" aria-label="Completion by"><button type="button" data-rtab="region" aria-pressed="'+!byGame+'">By region</button>'+(S.scope==='home'?'<button type="button" data-rtab="game" aria-pressed="'+byGame+'">By game</button>':'')+'</div>'+
     '<span>'+(byGame?'Share of each game\'s Pokédex you have. Tap one to show only those Pokémon':'Tap one to show only its Pokémon')+'</span></div><div class="rg">'+tiles+'</div>';
 }
 function counts(list){var c={have:0,game:0,evo:0,miss:0,total:list.length};list.forEach(function(e){c[cls(statusOf(e))]++});c.caught=c.have+c.game+c.evo;return c}
@@ -484,7 +487,15 @@ function match(e){
   }
   return true;
 }
-function curList(){return S.model?S.model.views[S.view]||[]:[]}
+function vlist(id){
+  var l=S.model?S.model.views[id]||[]:[];
+  if(S.scope==='home')return l;
+  S.model._sc=S.model._sc||{};var k=S.scope+'|'+id;
+  return S.model._sc[k]||(S.model._sc[k]=l.filter(function(e){return avail(e,S.scope)}));
+}
+function curList(){return vlist(S.view)}
+function vlabel(v){return S.kind==='reg'?v.label.replace(/^Shiny /,''):v.label}
+function dexName(){return (S.kind==='reg'?'':'Shiny ')+'Living Dex'+(S.scope!=='home'?' · '+gameLabel(S.scope):'')}
 /* Availability follows each game's Pokédex (DLC dexes included). SwSh, PLA, SV and PLZA come from the sheet's own dex columns;
    XY, ORAS, SM, USUM and LGPE come from availability.json, with regional forms limited to the games they exist in. */
 function formKind(e){
@@ -517,15 +528,30 @@ function renderSummary(){
   var el=$('sum');
   if(!S.model){el.innerHTML='<div><div class="big">…</div><div class="pct">Loading</div></div><div><div class="bar"></div></div>';return}
   var c=counts(curList()),pct=c.total?Math.round(c.caught/c.total*1000)/10:0;
-  el.innerHTML='<div><div class="big">'+fmt(c.caught)+'<small>of '+fmt(c.total)+'</small></div><div class="pct">'+pct+'% collected in '+esc(VIEWS.filter(function(v){return v.id===S.view})[0].label)+'</div></div>'+
+  el.innerHTML='<div><div class="big">'+fmt(c.caught)+'<small>of '+fmt(c.total)+'</small></div><div class="pct">'+pct+'% collected in '+esc(vlabel(VIEWS.filter(function(v){return v.id===S.view})[0]))+'</div></div>'+
   '<div>'+barHtml(c,'bar')+'<div class="counts"><span><i class="dot have"></i><b>'+fmt(c.have)+'</b> complete in Home</span><span><i class="dot game"></i><b>'+fmt(c.game)+'</b> in a game</span><span><i class="dot evo"></i><b>'+fmt(c.evo)+'</b> need evolving</span><span><i class="dot miss"></i><b>'+fmt(c.miss)+'</b> missing</span></div></div>';
 }
+function renderSet(){
+  var h='<div class="seg" role="group" aria-label="Shiny or regular"><button type="button" data-kind="shiny" aria-pressed="'+(S.kind==='shiny')+'">Shiny</button><button type="button" data-kind="reg" aria-pressed="'+(S.kind==='reg')+'">Regular</button></div>'+
+   '<span class="lab">Dex for</span><select class="sel" id="scope" aria-label="Whole collection or one game"><option value="home">Everything (Home)</option>'+
+   GAMES.map(function(g){return '<option value="'+g.id+'"'+(S.scope===g.id?' selected':'')+'>Only '+esc(g.label)+'</option>'}).join('')+'</select>';
+  if(S.scope!=='home')h+='<span class="lab" style="text-transform:none;letter-spacing:0">Tracks what you have caught in '+esc(gameLabel(S.scope))+', separate from your Home progress.</span>';
+  $('setbar').innerHTML=h;
+  document.documentElement.classList.toggle('reg',S.kind==='reg');
+  document.querySelector('h1').textContent=dexName();document.title=dexName();
+  $('sub').textContent=S.kind==='reg'?'Track every Pokémon, box by box. Your progress is saved in this browser.':'Track every shiny, box by box. Your progress is saved in this browser.';
+}
+function setSet(kind,scope){
+  S.kind=kind;S.scope=scope;S.f.game='';S.f.region='';S.sel=null;.hidden=true;saveUi();
+  setKeys();loadStore();reapply();renderAll();
+}
 function renderViews(){
+  renderSet();
   renderRegions();
   var h='';
   VIEW_ORDER.map(function(id){return VIEWS.filter(function(v){return v.id===id})[0]}).forEach(function(v){
-    var list=S.model?S.model.views[v.id]||[]:[],c=counts(list);
-    h+='<button class="vt" role="tab" type="button" data-view="'+v.id+'" aria-selected="'+(v.id===S.view)+'"><div class="n">'+esc(v.label)+'</div><div class="c">'+(S.model?fmt(c.caught)+' / '+fmt(c.total):'…')+'</div>'+(S.model?barHtml(c,'m'):'<div class="m"></div>')+'</button>';
+    var list=vlist(v.id),c=counts(list);
+    h+='<button class="vt" role="tab" type="button" data-view="'+v.id+'" aria-selected="'+(v.id===S.view)+'"><div class="n">'+esc(vlabel(v))+'</div><div class="c">'+(S.model?fmt(c.caught)+' / '+fmt(c.total):'…')+'</div>'+(S.model?barHtml(c,'m'):'<div class="m"></div>')+'</button>';
   });
   $('views').innerHTML=h;
   $('vdesc').textContent=VIEWS.filter(function(v){return v.id===S.view})[0].desc;
@@ -561,7 +587,7 @@ function syncTools(){
   $('game').value=f.game;
   $('clear').hidden=!anyFilter();
 }
-function naFor(e){return !!(S.f.game&&!avail(e,S.f.game))}
+function naFor(e){return S.scope==='home'&&!!(S.f.game&&!avail(e,S.f.game))}
 function gameLabel(id){var g=GAMES.filter(function(x){return x.id===id})[0];return g?g.label:id}
 function slotHtml(e,idx,m){
   if(!e)return '<span class="slot empty"></span>';
@@ -572,7 +598,8 @@ function slotHtml(e,idx,m){
 function boxesFor(view){
   var M=S.model;if(M.boxes[view])return M.boxes[view];
   var m={},order=[];
-  M.views[view].forEach(function(e,idx){
+  vlist(view).forEach(function(e,idx){
+    if(S.scope!=='home'){var n=Math.floor(idx/30)+1,k2='g-'+n;if(!m[k2]){m[k2]={page:1,box:n,slots:[],k:k2};for(var q2=0;q2<30;q2++)m[k2].slots.push(null);order.push(m[k2])}m[k2].slots[idx%30]={e:e,idx:idx};return}
     var k=e.page+'-'+e.box;
     if(!m[k]){m[k]={page:e.page,box:e.box,slots:[],k:k};for(var q=0;q<30;q++)m[k].slots.push(null);order.push(m[k])}
     var b=m[k],pos=(e.row-1)*6+(e.slot-1);
@@ -682,7 +709,7 @@ function renderPanel(){
   var games=GAMES.map(function(g){var v=avail(e,g.id);return '<div class="'+(v?'':'na')+'" title="'+esc(g.label)+'">'+esc(g.short)+'<b>'+(v?esc(v):'none')+'</b></div>'}).join('');
   var where='Box '+e.box+' · Row '+e.row+' · Slot '+e.slot;
   var edit=e.lf?
-    nextSteps(st)+catchForm(S.draft)+'<div class="stl"><button type="button" class="chip c-miss" data-set="1" aria-pressed="'+(st.k==='miss')+'">Mark as missing</button></div>'+
+    (S.scope!=='home'?'<div class="lab">'+esc(gameLabel(S.scope))+'</div><div class="stl"><button type="button" class="chip c-have" data-set="0" aria-pressed="'+(st.k==='have')+'">Caught in '+esc(gameLabel(S.scope))+'</button><button type="button" class="chip c-miss" data-set="1" aria-pressed="'+(st.k==='miss')+'">Not caught</button></div>':nextSteps(st)+catchForm(S.draft)+'<div class="stl"><button type="button" class="chip c-miss" data-set="1" aria-pressed="'+(st.k==='miss')+'">Mark as missing</button></div>')+
     '<p class="note">Saved on this device. Download a backup from the top of the page now and then.</p>':
     '<p class="note">This entry cannot be edited.</p>';
   p.hidden=false;
@@ -766,6 +793,7 @@ document.addEventListener('click',function(ev){
   if(t.hasAttribute('data-type')){var ty=t.getAttribute('data-type');if(S.f.types[ty])delete S.f.types[ty];else S.f.types[ty]=true;renderAll();return}
   if(t.id==='quick'){S.quick=!S.quick;saveUi();syncTools();return}
   if(t.hasAttribute('data-rtab')){S.rtab=t.getAttribute('data-rtab');saveUi();renderRegions();return}
+  if(t.hasAttribute('data-kind')){setSet(t.getAttribute('data-kind'),S.scope);return}
   if(t.hasAttribute('data-gtile')){var gid=t.getAttribute('data-gtile');S.f.game=S.f.game===gid?'':gid;renderAll();return}
   if(t.hasAttribute('data-region')){var rg=t.getAttribute('data-region');S.f.region=S.f.region===rg?'':rg;renderAll();return}
   if(t.id==='clear'){S.f={status:'all',types:{},where:'',game:'',q:'',region:''};renderAll();return}
@@ -799,6 +827,7 @@ document.addEventListener('submit',function(ev){
 document.addEventListener('input',function(ev){if(ev.target.id==='q'){S.f.q=ev.target.value.trim();renderStage();$('clear').hidden=!anyFilter()}});
 document.addEventListener('change',function(ev){
   if(ev.target.id==='where'){S.f.where=ev.target.value;renderAll()}
+  if(ev.target.id==='scope'){setSet(S.kind,ev.target.value);return}
   if(ev.target.id==='game'){S.f.game=ev.target.value;renderAll()}
 });
 document.addEventListener('keydown',function(ev){
@@ -810,7 +839,13 @@ document.addEventListener('keydown',function(ev){
   if(ev.key==='ArrowLeft'){var p=$('pPrev');if(p&&!p.disabled)p.click()}
 });
 /* ---------- local storage, backup and restore ---------- */
-var KEY='shinydex.v1',SNAPKEY='shinydex.snaps',METAKEY='shinydex.meta';
+var KEY,SNAPKEY,METAKEY;
+/* Each progress set has its own storage: Shiny/Home keeps the original keys so nothing existing moves. */
+function setKeys(){
+  var sfx=(S.kind==='reg'?'.reg':'')+(S.scope!=='home'?'.g.'+S.scope:'');
+  KEY='shinydex.v1'+sfx;SNAPKEY='shinydex.snaps'+sfx;METAKEY='shinydex.meta'+sfx;
+}
+setKeys();
 var ST={codes:{},ok:true,meta:{lastBackup:0,changes:0},snaps:[]};
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){ST.ok=false;return false}}
@@ -819,7 +854,7 @@ function loadStore(){
   var s=lsGet(KEY);ST.codes=(s&&s.codes&&typeof s.codes==='object')?s.codes:{};
   var moved=false;Object.keys(ST.codes).forEach(function(k){var f=fixCode(ST.codes[k]);if(f!==ST.codes[k]){ST.codes[k]=f;moved=true}});
   ST.migrated=moved;
-  var m=lsGet(METAKEY);if(m&&typeof m==='object'){ST.meta.lastBackup=+m.lastBackup||0;ST.meta.changes=+m.changes||0}
+  ST.meta={lastBackup:0,changes:0};var m=lsGet(METAKEY);if(m&&typeof m==='object'){ST.meta.lastBackup=+m.lastBackup||0;ST.meta.changes=+m.changes||0}
   var sn=lsGet(SNAPKEY);ST.snaps=Array.isArray(sn)?sn:[];
 }
 function saveStore(){
