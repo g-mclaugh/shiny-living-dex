@@ -542,7 +542,7 @@ function renderSet(){
   $('sub').textContent=S.kind==='reg'?'Track every Pokémon, box by box. Your progress is saved in this browser.':'Track every shiny, box by box. Your progress is saved in this browser.';
 }
 function setSet(kind,scope){
-  S.kind=kind;S.scope=scope;S.f.game='';S.f.region='';S.sel=null;.hidden=true;saveUi();
+  S.kind=kind;S.scope=scope;S.f.game='';S.f.region='';S.sel=null;$('panel').hidden=true;saveUi();
   setKeys();loadStore();reapply();renderAll();
 }
 function renderViews(){
