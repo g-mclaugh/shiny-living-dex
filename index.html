@@ -250,12 +250,14 @@ h1{font:700 clamp(26px,4vw,38px)/1.05 var(--font-d);letter-spacing:-.02em;margin
 <script>
 (function(){
 'use strict';
+/* VIEWS[0] must stay 'lf': buildModel treats the first tab as the master list. Display order is VIEW_ORDER. */
 var VIEWS=[
-  {id:'living',label:'Shiny Living Dex',tab:'S-Living',desc:'One of every Pokémon and each of its pre-evolutions, with regional forms. No special forms or gender differences.'},
+  {id:'lf',label:'Shiny Dimorphic Living Form Dex',tab:'S-LivingForm',desc:'The Living Form Dex plus a separate slot for each Pokémon whose male and female look different.'},
   {id:'lite',label:'Shiny Living Form Dex',tab:'S-LivingFormLITE',desc:'Every Pokémon with its pre-evolutions, regional forms and special forms like Alcremie flavors. Male and female are not tracked separately.'},
-  {id:'ffform',label:'Shiny Final Form Dex',tab:'S-FinalFormForm',desc:'Only the final evolution of every Pokémon, with regional forms and special forms.'},
-  {id:'lf',label:'Shiny Dimorphic Living Form Dex',tab:'S-LivingForm',desc:'The Living Form Dex plus a separate slot for each Pokémon whose male and female look different.'}
+  {id:'living',label:'Shiny Living Dex',tab:'S-Living',desc:'One of every Pokémon and each of its pre-evolutions, with regional forms. No special forms or gender differences.'},
+  {id:'ffform',label:'Shiny Final Form Dex',tab:'S-FinalFormForm',desc:'Only the final evolution of every Pokémon, with regional forms and special forms.'}
 ];
+var VIEW_ORDER=['living','lite','ffform','lf'];
 var GAMES=[
   {id:'xy',short:'XY',label:'X/Y'},
   {id:'oras',short:'ORAS',label:'Omega Ruby/Alpha Sapphire'},
@@ -521,7 +523,7 @@ function renderSummary(){
 function renderViews(){
   renderRegions();
   var h='';
-  VIEWS.forEach(function(v){
+  VIEW_ORDER.map(function(id){return VIEWS.filter(function(v){return v.id===id})[0]}).forEach(function(v){
     var list=S.model?S.model.views[v.id]||[]:[],c=counts(list);
     h+='<button class="vt" role="tab" type="button" data-view="'+v.id+'" aria-selected="'+(v.id===S.view)+'"><div class="n">'+esc(v.label)+'</div><div class="c">'+(S.model?fmt(c.caught)+' / '+fmt(c.total):'…')+'</div>'+(S.model?barHtml(c,'m'):'<div class="m"></div>')+'</button>';
   });
