@@ -251,11 +251,10 @@ h1{font:700 clamp(26px,4vw,38px)/1.05 var(--font-d);letter-spacing:-.02em;margin
 (function(){
 'use strict';
 var VIEWS=[
-  {id:'lf',label:'Living Form',tab:'S-LivingForm',desc:'Every Pokémon, with regional forms, pre-evolutions, gender differences and special forms like Alcremie flavors.'},
-  {id:'lite',label:'Living Form Lite',tab:'S-LivingFormLITE',desc:'Same as Living Form, without gender differences.'},
-  {id:'living',label:'Living',tab:'S-Living',desc:'Every Pokémon and its pre-evolutions, with regional forms. No special forms or gender differences.'},
-  {id:'ffform',label:'Final Form + Forms',tab:'S-FinalFormForm',desc:'Only the final form of every Pokémon, with regional forms and special forms.'},
-  {id:'ff',label:'Final Form',tab:'S-FinalForm',desc:'Only the final form of every Pokémon in the National Dex, including regional forms.'}
+  {id:'living',label:'Shiny Living Dex',tab:'S-Living',desc:'One of every Pokémon and each of its pre-evolutions, with regional forms. No special forms or gender differences.'},
+  {id:'lite',label:'Shiny Living Form Dex',tab:'S-LivingFormLITE',desc:'Every Pokémon with its pre-evolutions, regional forms and special forms like Alcremie flavors. Male and female are not tracked separately.'},
+  {id:'ffform',label:'Shiny Final Form Dex',tab:'S-FinalFormForm',desc:'Only the final evolution of every Pokémon, with regional forms and special forms.'},
+  {id:'lf',label:'Shiny Dimorphic Living Form Dex',tab:'S-LivingForm',desc:'The Living Form Dex plus a separate slot for each Pokémon whose male and female look different.'}
 ];
 var GAMES=[
   {id:'xy',short:'XY',label:'X/Y'},
@@ -269,11 +268,11 @@ var GAMES=[
   {id:'sv',short:'SV',label:'Scarlet/Violet',sheet:'SV'},
   {id:'plza',short:'PLZA',label:'Legends: Z-A',sheet:'PLZA'}
 ];
-var DEFAULT_GAMES=['SV','OR','USUM','SwSh','BDSP','LGPE','PLA','PLZA','SM','XY'];
+var DEFAULT_GAMES=['SV','ORAS','USUM','SwSh','BDSP','LGPE','PLA','PLZA','SM','XY'];
 var TYPES=['Normal','Fire','Water','Electric','Grass','Ice','Fighting','Poison','Ground','Flying','Psychic','Bug','Rock','Ghost','Dragon','Dark','Steel','Fairy'];
 var TCOL={Normal:'#A8A77A',Fire:'#EE8130',Water:'#6390F0',Electric:'#F7D02C',Grass:'#7AC74C',Ice:'#96D9D6',Fighting:'#C22E28',Poison:'#A33EA1',Ground:'#E2BF65',Flying:'#A98FF3',Psychic:'#F95587',Bug:'#A6B91A',Rock:'#B6A136',Ghost:'#735797',Dragon:'#6F35FC',Dark:'#705746',Steel:'#B7B7CE',Fairy:'#D685AD'};
 
-var S={bk:null,model:null,atlas:null,avail:null,view:'lf',mode:'boxes',quick:false,
+var S={bk:null,model:null,atlas:null,avail:null,view:'lite',mode:'boxes',quick:false,
   rtab:'region',f:{status:'all',types:{},where:'',game:'',q:'',region:''},sel:null,catchFor:null,draft:{game:'',evo:false},pending:0,loadedAt:0,loading:false,err:null};
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -296,8 +295,9 @@ function rowsOf(res){
   if(t){try{var j=JSON.parse(t.text);if(j.values)return j.values}catch(e){}}
   return [];
 }
+function fixCode(c){return typeof c==='string'?c.replace(/^OR(-E)?$/i,function(m,e){return 'ORAS'+(e||'')}):c}
 function stat(j){
-  var s=(j==null?'':String(j)).trim();
+  var s=fixCode((j==null?'':String(j)).trim());
   if(s==='0')return {k:'have'};
   if(s===''||s==='1')return {k:'miss'};
   /* Caught but not finished: "SV" = in that game; "SV-E" = in that game and a pre-evolution; "TBE" = in the To Be Evolved box. */
@@ -552,7 +552,9 @@ function syncTools(){
   [].forEach.call($('segMode').children,function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-mode')===S.mode))});
   $('quick').setAttribute('aria-pressed',String(S.quick));
   [].forEach.call($('types').children,function(b){b.setAttribute('aria-pressed',String(!!f.types[b.getAttribute('data-type')]))});
-  var wopts=[['','Anywhere'],['HOME','In Home']].concat(gameCodes('').map(function(c){return [c.toUpperCase(),c]}));
+  var wc={HOME:0,TBE:0};
+  curList().forEach(function(e){var t=statusOf(e);if(t.k==='have')wc.HOME++;else if(t.k==='pend'){if(t.tbe){wc.TBE++;wc.HOME++}else if(t.game){var u=t.game.toUpperCase();wc[u]=(wc[u]||0)+1}}});
+  var wopts=[['','Anywhere'],['HOME','In Home ('+wc.HOME+')']].concat(gameCodes('').map(function(c){var u=c.toUpperCase();return [u,c+' ('+(wc[u]||0)+')']}));
   $('where').innerHTML=wopts.map(function(o){return '<option value="'+esc(o[0])+'"'+(f.where===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('');
   $('game').value=f.game;
   $('clear').hidden=!anyFilter();
@@ -578,6 +580,13 @@ function boxesFor(view){
   });
   M.boxes[view]=order;return order;
 }
+function noneMsg(){
+  var f=S.f;
+  if(f.where&&!f.q&&!f.game&&!f.region&&f.status==='all'&&!Object.keys(f.types).length){
+    return f.where==='HOME'?'Nothing is complete in Home yet.':'Nothing is logged as caught in '+esc(f.where==='TBE'?'the To Be Evolved box':f.where)+' right now. This filter shows Pokémon you have caught in that game but not moved to Home yet. To see which Pokémon can be found in a game, use “Available in”.';
+  }
+  return 'Nothing matches these filters.';
+}
 function renderStage(){
   var st=$('stage');
   if(!S.model){
@@ -594,7 +603,7 @@ function renderStage(){
       var s=statusOf(e);
       h+='<button type="button" class="card'+(S.sel===e?' sel':'')+'" data-i="'+idx+'" data-st="'+cls(s)+'">'+(s.k==='pend'?'<span class="tag'+(s.evo?' evo':'')+'">'+esc(s.code)+'</span>':'')+spr(e)+'<span class="nm">'+esc(label(e))+'</span><span class="sb">#'+esc(e.dex)+'</span></button>';
     });
-    st.innerHTML=n?'<div class="grid">'+h+'</div>':'<div class="none-found">Nothing matches these filters.</div>';
+    st.innerHTML=n?'<div class="grid">'+h+'</div>':'<div class="none-found">'+noneMsg()+'</div>';
     return;
   }
   var boxes=boxesFor(S.view),out='',map='',shown=0,pages={};
@@ -616,7 +625,7 @@ function renderStage(){
   });
   $('bmap').innerHTML='<span class="lab" style="margin-right:6px">Box map</span>'+map;
   var legend=S.f.game?'<p class="gleg"><span class="gk"></span> Crossed-out slots are not in the '+esc(gameLabel(S.f.game))+' Pokédex. Silhouettes are in it but not collected yet.</p>':'';
-  st.innerHTML=shown?legend+'<div class="boxes">'+out+'</div>':'<div class="none-found">Nothing matches these filters.</div>';
+  st.innerHTML=shown?legend+'<div class="boxes">'+out+'</div>':'<div class="none-found">'+noneMsg()+'</div>';
 }
 function ago(t){
   if(!t)return 'never';
@@ -806,6 +815,8 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 function loadStore(){
   try{localStorage.setItem('shinydex.probe','1');localStorage.removeItem('shinydex.probe')}catch(e){ST.ok=false}
   var s=lsGet(KEY);ST.codes=(s&&s.codes&&typeof s.codes==='object')?s.codes:{};
+  var moved=false;Object.keys(ST.codes).forEach(function(k){var f=fixCode(ST.codes[k]);if(f!==ST.codes[k]){ST.codes[k]=f;moved=true}});
+  ST.migrated=moved;
   var m=lsGet(METAKEY);if(m&&typeof m==='object'){ST.meta.lastBackup=+m.lastBackup||0;ST.meta.changes=+m.changes||0}
   var sn=lsGet(SNAPKEY);ST.snaps=Array.isArray(sn)?sn:[];
 }
@@ -825,12 +836,13 @@ function persistKey(key,code){
   /* one automatic restore point per day, taken before the first change of that day */
   var last=ST.snaps[0];
   if(!last||new Date(last.t).toDateString()!==new Date().toDateString())snapshot('Start of the day');
-  if(code)ST.codes[key]=code;else delete ST.codes[key];
+  code=fixCode(code);if(code)ST.codes[key]=code;else delete ST.codes[key];
   ST.meta.changes++;
   saveStore();
   if(!ST.asked&&navigator.storage&&navigator.storage.persist){ST.asked=1;try{navigator.storage.persist()}catch(e){}}
 }
 function reapply(){
+  if(ST.migrated){ST.migrated=false;saveStore()}
   Object.keys(S.model.byKey).forEach(function(k){S.model.byKey[k].j=ST.codes[k]||''});
   recodes();S.model.boxes={};
 }
@@ -894,7 +906,7 @@ function readBackup(text){
     var key=String(rows[r][ik]||'').trim().toLowerCase();if(!key)continue;
     var code=modern?codeFromLoc(rows[r][ic],rows[r][il]):codeFromJK(rows[r][ij],ikk>=0?rows[r][ikk]:'');
     if(S.model.byKey[key])known++;else unknown++;
-    if(code)codes[key]=code;
+    code=fixCode(code);if(code)codes[key]=code;
   }
   if(!known)return {error:'None of the Pokémon in that file match this tracker.'};
   return {codes:codes,known:known,unknown:unknown};
@@ -999,7 +1011,7 @@ function init(){
   S.model=buildModel(results);
   reapply();
   S.loadedAt=Date.now();
-  if(!S.model.views[S.view])S.view='lf';
+  if(!S.model.views[S.view])S.view='lite';
   renderAll();
 }
 try{init()}catch(e){document.body.insertAdjacentHTML('afterbegin','<div class="msg err" style="margin:16px"><h2>Could not start</h2><p>'+esc(e&&e.message||String(e))+'</p></div>')}
