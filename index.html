@@ -333,7 +333,7 @@ function gameCodes(extra){
   add(extra);return out;
 }
 function draftFrom(e){
-  var st=e&&e.lf?stat(e.lf.j):{k:'miss'};
+  var st=e&&e.lf?statusOf(e):{k:'miss'};
   if(st.k==='have')return {game:'HOME',evo:false};
   if(st.k==='pend'){
     if(st.tbe)return {game:'HOME',evo:true};
@@ -432,7 +432,16 @@ function formName(e){
 function label(e){var f=formName(e);return e.name+(e.g==='-f'?' ♀':'')+(f?' ('+f+')':'')}
 
 /* ---------- stats and filters ---------- */
-function statusOf(e){return stat(e.lf?e.lf.j:'')}
+/* In the single-slot dexes, one gender is enough: a female Zubat fills the Zubat slot. */
+function holder(e){
+  var b=e.lf;if(!b)return null;
+  if(b===e||!S.model)return b;
+  var sib=S.model.byKey[b.key+'-f'];
+  if(!sib)return b;
+  var rank=function(r){var t=stat(r.j);return t.k==='have'?3:t.k==='pend'?(t.evo?1:2):0};
+  return rank(sib)>rank(b)?sib:b;
+}
+function statusOf(e){var h=holder(e);return stat(h?h.j:'')}
 var REGIONS=[
   {id:'kanto',name:'Kanto',gen:1,lo:1,hi:151},{id:'johto',name:'Johto',gen:2,lo:152,hi:251},{id:'hoenn',name:'Hoenn',gen:3,lo:252,hi:386},
   {id:'sinnoh',name:'Sinnoh',gen:4,lo:387,hi:493},{id:'unova',name:'Unova',gen:5,lo:494,hi:649},{id:'kalos',name:'Kalos',gen:6,lo:650,hi:721},
@@ -491,7 +500,12 @@ function vlist(id){
   var l=S.model?S.model.views[id]||[]:[];
   if(S.scope==='home')return l;
   S.model._sc=S.model._sc||{};var k=S.scope+'|'+id;
-  return S.model._sc[k]||(S.model._sc[k]=l.filter(function(e){return avail(e,S.scope)}));
+  if(!S.model._sc[k]){
+    /* Ordered by that game's own Pokédex, so the boxes can be moved into the game as they are. DLC dex numbers (Kitakami, Blueberry, Armor, Crown) follow the main ones. */
+    var sc=S.scope,key=function(e){var v=String(avail(e,sc)),m=/^([A-Za-z]*)0*(\d+)/.exec(v);var P=m?m[1].toUpperCase():'~';return [P===''||P==='P'?0:P==='K'?1:P==='B'?2:3+(P.charCodeAt(0)||0),m?parseInt(m[2],10):0]};
+    S.model._sc[k]=l.filter(function(e){return avail(e,sc)}).map(function(e,i){return {e:e,k:key(e),i:i}}).sort(function(a,b){return (a.k[0]-b.k[0])||(a.k[1]-b.k[1])||(a.i-b.i)}).map(function(x){return x.e});
+  }
+  return S.model._sc[k];
 }
 function curList(){return vlist(S.view)}
 function vlabel(v){return S.kind==='reg'?v.label.replace(/^Shiny /,''):v.label}
@@ -755,11 +769,13 @@ function recodes(){
   S.model.codes=c;
 }
 function setStatus(e,raw){
-  var lf=e.lf;if(!lf)return;
+  var lf=holder(e);if(!lf)return;
   var prev=lf.j,next=toRaw(raw);if(next==='1')next='';
   if(next===prev)return;
   persistKey(lf.key,next);
-  lf.j=next;recodes();
+  lf.j=next;
+  if(!next&&e.lf&&e.lf!==e){var other=e.lf===lf?S.model.byKey[lf.key+'-f']:e.lf;if(other&&other.j){persistKey(other.key,'');other.j=''}}
+  recodes();
   afterLocalChange(e);renderSync();renderMsg();
   toast(label(e)+': saved',{label:'Undo',fn:function(){setStatus(e,prev)}});
 }
